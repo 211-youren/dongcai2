@@ -1,0 +1,276 @@
+# ============================================
+# 东方财富智能投研系统 - Docker Compose 编排
+# 一键启动所有基础设施服务
+#
+# 使用方式：
+#   docker-compose up -d          # 启动所有服务
+#   docker-compose logs -f        # 查看日志
+#   docker-compose down           # 停止并清理
+# ============================================
+
+version: '3.8'
+
+services:
+  # ============================================
+  # 1. PostgreSQL + TimescaleDB (时序数据库)
+  # ============================================
+  postgres:
+    image: timescale/timescaledb:latest-pg15
+    container_name: df_postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-postgres}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-your_password_here}
+      POSTGRES_DB: ${POSTGRES_DB:-dongfangcaifu_quant}
+      TZ: Asia/Shanghai
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./sql/init.sql:/docker-entrypoint-initdb.d/init.sql  # 初始化脚本
+      - ./sql/timescaledb_extensions.sql:/docker-entrypoint-initdb.d/02_extensions.sql
+    command: >
+      postgres
+      -c shared_preload_libraries=timescaledb
+      -c max_connections=200
+      -c shared_buffers=256MB
+      -c effective_cache_size=768MB
+      -c maintenance_work_mem=64MB
+      -c work_mem=4MB
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-postgres}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - backend
+
+  # ============================================
+  # 2. Redis (缓存 + Celery消息队列)
+  # ============================================
+  redis:
+    image: redis:7-alpine
+    container_name: df_redis
+    restart: unless-stopped
+    command: >
+      redis-server
+      --appendonly yes
+      --maxmemory 512mb
+      --maxmemory-policy allkeys-lru
+      --requirepass ${REDIS_PASSWORD:-}
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 3s
+      retries: 3
+    networks:
+      - backend
+
+  # ============================================
+  # 3. MinIO (对象存储 - 研报PDF/公告文件)
+  # ============================================
+  minio:
+    image: minio/minio:latest
+    container_name: df_minio
+    restart: unless-stopped
+    command: server /data --console-address ":9001"
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ACCESS_KEY:-minioadmin}
+      MINIO_ROOT_PASSWORD: ${MINIO_SECRET_KEY:-minioadmin}
+    ports:
+      - "9000:9000"   # API端口
+      - "9001:9001"   # Web管理界面
+    volumes:
+      - minio_data:/data
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:9000/minio/health/live"]
+      interval: 30s
+      timeout: 20s
+      retries: 3
+    networks:
+      - backend
+
+  # ============================================
+  # 4. Airflow (工作流调度引擎)
+  # ============================================
+  airflow-webserver:
+    image: apache/airflow:2.8.2-python3.11
+    container_name: df_airflow_web
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      AIRFLOW__CORE__EXECUTOR: LocalExecutor
+      AIRFLOW__DATABASE__SQL_ALCHEMY_CONN: postgresql+psycopg2://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD:-your_password_here}@postgres:5432/airflow
+      AIRFLOW__CORE__FERNET_KEY: ${AIRFLOW_FERNET_KEY:-your-fernet-key-here}
+      AIRFLOW__WEBSERVER__SECRET_KEY: ${AIRFLOW_SECRET_KEY:-your-secret-key}
+      AIRFLOW__WEBSERVER__WEB_SERVER_PORT: 8080
+      AIRFLOW__SCHEDULER__DAG_DIR: /opt/airflow/dags
+      TZ: Asia/Shanghai
+    volumes:
+      - ./config/airflow/dags:/opt/airflow/dags
+      - airflow_logs:/opt/airflow/logs
+      - airflow_dags:/opt/airflow/dags
+    ports:
+      - "8080:8080"
+    command: webserver
+    healthcheck:
+      test: ["CMD", "curl", "--fail", "http://localhost:8080/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+    networks:
+      - backend
+
+  airflow-scheduler:
+    image: apache/airflow:2.8.2-python3.11
+    container_name: df_airflow_scheduler
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      AIRFLOW__CORE__EXECUTOR: LocalExecutor
+      AIRFLOW__DATABASE__SQL_ALCHEMY_CONN: postgresql+psycopg2://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD:-your_password_here}@postgres:5432/airflow
+      AIRFLOW__CORE__FERNET_KEY: ${AIRFLOW_FERNET_KEY:-your-fernet-key-here}
+      AIRFLOW__WEBSERVER__SECRET_KEY: ${AIRFLOW_SECRET_KEY:-your-secret-key}
+      AIRFLOW__SCHEDULER__DAG_DIR: /opt/airflow/dags
+      TZ: Asia/Shanghai
+    volumes:
+      - ./config/airflow/dags:/opt/airflow/dags
+      - airflow_logs:/opt/airflow/logs
+      - airflow_dags:/opt/airflow/dags
+    command: scheduler
+    networks:
+      - backend
+
+  # ============================================
+  # 5. Celery Worker (异步任务处理)
+  # ============================================
+  celery-worker:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: df_celery_worker
+    restart: unless-stopped
+    depends_on:
+      - redis
+      - postgres
+    environment:
+      CELERY_BROKER_URL: redis://redis:6379/0
+      CELERY_RESULT_BACKEND: redis://redis:6379/1
+      DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD:-your_password_here}@postgres:5432/${POSTGRES_DB:-dongfangcaifu_quant}
+      REDIS_URL: redis://redis:6379/0
+      LOG_LEVEL: INFO
+    command: celery -A etl.tasks.celery_app worker --loglevel=info --concurrency=8
+    volumes:
+      - .:/app
+      - ./logs:/app/logs
+    deploy:
+      resources:
+        limits:
+          cpus: '4'
+          memory: 8G
+    networks:
+      - backend
+
+  celery-beat:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: df_celery_beat
+    restart: unless-stopped
+    depends_on:
+      - redis
+    environment:
+      CELERY_BROKER_URL: redis://redis:6379/0
+      CELERY_RESULT_BACKEND: redis://redis:6379/1
+      DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD:-your_password_here}@postgres:5432/${POSTGRES_DB:-dongfangcaifu_quant}
+      REDIS_URL: redis://redis:6379/0
+      LOG_LEVEL: INFO
+    command: celery -A etl.tasks.celery_app beat --loglevel=info
+    volumes:
+      - .:/app
+    networks:
+      - backend
+
+  # ============================================
+  # 6. Flower (Celery任务监控面板)
+  # ============================================
+  flower:
+    image: mher/flowers:0.9.7
+    container_name: df_flower
+    restart: unless-stopped
+    depends_on:
+      - redis
+      - celery-worker
+    environment:
+      CELERY_BROKER_URL: redis://redis:6379/0
+      FLOWER_PORT: 5555
+    ports:
+      - "5555:5555"
+    networks:
+      - backend
+
+  # ============================================
+  # 7. 主应用服务 (FastAPI Web API)
+  # ============================================
+  api-server:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: df_api_server
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD:-your_password_here}@postgres:5432/${POSTGRES_DB:-dongfangcaifu_quant}
+      REDIS_URL: redis://redis:6379/0
+      MINIO_ENDPOINT: minio:9000
+      APP_ENV: production
+    ports:
+      - "8000:8000"
+    command: uvicorn main:app --host 0.0.0.0 --port 8000 --workers 4
+    volumes:
+      - .:/app
+      - ./logs:/app/logs
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/docs"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+    networks:
+      - backend
+
+# ============================================
+# 数据卷定义（持久化数据）
+# ============================================
+volumes:
+  postgres_data:
+    driver: local
+  redis_data:
+    driver: local
+  minio_data:
+    driver: local
+  airflow_logs:
+    driver: local
+  airflow_dags:
+    driver: local
+
+# ============================================
+# 网络配置
+# ============================================
+networks:
+  backend:
+    driver: bridge
+    ipam:
+      config:
+        - subnet: 172.28.0.0/16

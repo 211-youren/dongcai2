@@ -1,0 +1,409 @@
+{
+  "success": true,
+  "error": null,
+  "raw_response": {
+    "success": true,
+    "status": 0,
+    "code": 0,
+    "message": "ok",
+    "data": {
+      "requestId": null,
+      "message": "OK",
+      "status": 0,
+      "code": 0,
+      "data": {
+        "protocolType": "SEARCH_DATA",
+        "id": "8c851409-2c36-4e47-8975-f4cf525c3f31",
+        "refSeq": null,
+        "keyEntityList": null,
+        "searchDataResultDTO": {
+          "questionId": "0005811b-7284-4214-ac56-3f24947129cb",
+          "dataTableDTOList": [
+            {
+              "code": "600519.SH",
+              "entityName": "贵州茅台(600519.SH)",
+              "table": {
+                "100000000002959": [
+                  "10.57%",
+                  "32.53%",
+                  "24.64%",
+                  "17.89%",
+                  "10.92%",
+                  "36.02%"
+                ],
+                "headName": [
+                  "2026一季报",
+                  "2025年报",
+                  "2025三季报",
+                  "2025中报",
+                  "2025一季报",
+                  "2024年报"
+                ]
+              },
+              "rawTable": {
+                "100000000002959": [
+                  "10.57",
+                  "32.53",
+                  "24.64",
+                  "17.89",
+                  "10.92",
+                  "36.02"
+                ],
+                "headName": [
+                  "2026一季报",
+                  "2025年报",
+                  "2025三季报",
+                  "2025中报",
+                  "2025一季报",
+                  "2024年报"
+                ]
+              },
+              "truncateRawTable": {},
+              "nameMap": {
+                "100000000002959": "净资产收益率ROE(加权)",
+                "headNameSub": "数据来源"
+              },
+              "headNameMap": {},
+              "field": {
+                "returnCode": "100000000002959",
+                "returnName": "净资产收益率ROE(加权)",
+                "classCode": "007101",
+                "checkedRelatedIndicators": true,
+                "startDate": "2026-06-19 00:00:00",
+                "endDate": "2026-03-31 00:00:00",
+                "fuzzy": true,
+                "dateGranularity": "QUARTER",
+                "defineType": 0,
+                "isLoopN": false,
+                "fixedParamValue": "DataAdjustType=2",
+                "quantType": "1",
+                "isGroup": false,
+                "returnSourceCode": "ROEJQ",
+                "returnSourceName": "净资产收益率ROE(加权)",
+                "graph": "2",
+                "unit": "1",
+                "tableType": "1",
+                "unitName": "%",
+                "unitDesc": "108:%:%"
+              },
+              "entityCodes": [
+                "600519.SH"
+              ],
+              "macroAttributeExcelMap": {},
+              "fieldSet": [
+                {
+                  "returnCode": "100000000002959",
+                  "returnName": "净资产收益率ROE(加权)",
+                  "classCode": "007101",
+                  "checkedRelatedIndicators": true,
+                  "startDate": "2026-06-19 00:00:00",
+                  "endDate": "2026-03-31 00:00:00",
+                  "fuzzy": true,
+                  "dateGranularity": "QUARTER",
+                  "defineType": 0,
+                  "isLoopN": false,
+                  "fixedParamValue": "DataAdjustType=2",
+                  "quantType": "1",
+                  "isGroup": false,
+                  "returnSourceCode": "ROEJQ",
+                  "returnSourceName": "净资产收益率ROE(加权)",
+                  "graph": "2",
+                  "unit": "1",
+                  "tableType": "1",
+                  "unitName": "%",
+                  "unitDesc": "108:%:%"
+                }
+              ],
+              "dataTableType": "NORM_TABLE",
+              "rowInfo": {},
+              "colInfo": {},
+              "indicatorOrder": [
+                "100000000002959"
+              ],
+              "tipFlags": [],
+              "dataType": "数据浏览器",
+              "title": "贵州茅台(600519.SH)的净资产收益率ROE(加权)",
+              "hasThumbnail": true,
+              "indicatorLimited": false,
+              "dataPositionEnum": "MetricLeftTimeTop",
+              "orderCol": {},
+              "jumpUrlList": [
+                {
+                  "choiceUrl": "EM://stockdatacenter?type=browser&modType=STOCK&code=600519.SH&indId=100000000002959|100:2024-12-31|314:2,100000000002959|100:2025-03-31|314:2,100000000002959|100:2025-06-30|314:2,100000000002959|100:2025-09-30|314:2,100000000002959|100:2025-12-31|314:2,100000000002959|100:2026-03-31|314:2",
+                  "typeName": "股票数据浏览器"
+                }
+              ],
+              "dataTypeEnum": "DATA_BROWSER",
+              "dateRuleSet": [],
+              "freqConvert": false,
+              "deleteInfo": [],
+              "macroCodeMap": {},
+              "entityTagDTO": {
+                "entityId": "1000002162",
+                "entityType": "SEC",
+                "entityTypeCode": "058001001",
+                "entityTypeName": "A股",
+                "classCode": "002001",
+                "className": "沪深京股票",
+                "publishCode": "",
+                "fullName": "贵州茅台",
+                "shortName": "",
+                "matchWord": "贵州茅台",
+                "secuCode": "600519",
+                "market": "1",
+                "marketChar": ".SH",
+                "correct": false,
+                "hasKLine": false,
+                "valuation": false,
+                "relatedEntity": false
+              },
+              "entityTagDTOList": [
+                {
+                  "entityId": "1000002162",
+                  "entityType": "SEC",
+                  "entityTypeCode": "058001001",
+                  "entityTypeName": "A股",
+                  "classCode": "002001",
+                  "className": "沪深京股票",
+                  "publishCode": "",
+                  "fullName": "贵州茅台",
+                  "shortName": "",
+                  "matchWord": "贵州茅台",
+                  "secuCode": "600519",
+                  "market": "1",
+                  "marketChar": ".SH",
+                  "correct": false,
+                  "hasKLine": false,
+                  "valuation": false,
+                  "relatedEntity": false
+                }
+              ],
+              "indexTable": false,
+              "edbThirdData": false,
+              "dataUpdate": {
+                "2026一季报": false
+              },
+              "supportsTimeSeries": false,
+              "estimatedTokens": 0,
+              "summaryTips": {
+                "periodicalReport": null
+              },
+              "nestEntityListMap": {},
+              "excelTimeTruncate": false,
+              "frontendEntityName": "",
+              "frontendEntityCode": "",
+              "frontendTitle": "",
+              "frontendDesc": "",
+              "indicatorCount": 0,
+              "fieldParameterStr": "",
+              "tdayEnum": "NORMAL"
+            },
+            {
+              "code": "600519.SH",
+              "entityName": "贵州茅台(600519.SH)",
+              "table": {
+                "328773": [
+                  "18.36倍",
+                  "18.74倍",
+                  "18.98倍",
+                  "19.21倍",
+                  "19.52倍"
+                ],
+                "headName": [
+                  "2026-06-18(日)",
+                  "2026-06-17(日)",
+                  "2026-06-16(日)",
+                  "2026-06-15(日)",
+                  "2026-06-12(日)"
+                ]
+              },
+              "rawTable": {
+                "328773": [
+                  "18.36241556",
+                  "18.74024305",
+                  "18.97706531",
+                  "19.21026043",
+                  "19.52476403"
+                ],
+                "headName": [
+                  "2026-06-18",
+                  "2026-06-17",
+                  "2026-06-16",
+                  "2026-06-15",
+                  "2026-06-12"
+                ]
+              },
+              "truncateRawTable": {},
+              "nameMap": {
+                "328773": "市盈率PE(TTM)",
+                "headNameSub": "数据来源"
+              },
+              "headNameMap": {},
+              "field": {
+                "returnCode": "328773",
+                "returnName": "市盈率PE(TTM)",
+                "classCode": "007121",
+                "checkedRelatedIndicators": true,
+                "startDate": "2026-06-19 00:00:00",
+                "endDate": "2026-06-19 00:00:00",
+                "fuzzy": true,
+                "dateGranularity": "DAY",
+                "defineType": 0,
+                "isLoopN": false,
+                "fixedParamValue": "Period=1",
+                "isGroup": false,
+                "returnSourceCode": "PETTM",
+                "returnSourceName": "市盈率PE(TTM)",
+                "graph": "0",
+                "unit": "1",
+                "tableType": "20",
+                "unitName": "倍",
+                "unitDesc": "倍"
+              },
+              "macroAttributeExcelMap": {},
+              "fieldSet": [
+                {
+                  "returnCode": "328773",
+                  "returnName": "市盈率PE(TTM)",
+                  "classCode": "007121",
+                  "checkedRelatedIndicators": true,
+                  "startDate": "2026-06-19 00:00:00",
+                  "endDate": "2026-06-19 00:00:00",
+                  "fuzzy": true,
+                  "dateGranularity": "DAY",
+                  "defineType": 0,
+                  "isLoopN": false,
+                  "fixedParamValue": "Period=1",
+                  "isGroup": false,
+                  "returnSourceCode": "PETTM",
+                  "returnSourceName": "市盈率PE(TTM)",
+                  "graph": "0",
+                  "unit": "1",
+                  "tableType": "20",
+                  "unitName": "倍",
+                  "unitDesc": "倍"
+                }
+              ],
+              "dataTableType": "NORM_TABLE",
+              "rowInfo": {},
+              "colInfo": {},
+              "indicatorOrder": [
+                "328773"
+              ],
+              "tipFlags": [],
+              "dataType": "数据浏览器",
+              "title": "贵州茅台(600519.SH)的市盈率PE(TTM)",
+              "hasThumbnail": true,
+              "indicatorLimited": false,
+              "dataPositionEnum": "MetricLeftTimeTop",
+              "orderCol": {},
+              "jumpUrlList": [
+                {
+                  "choiceUrl": "EM://stockdatacenter?type=browser&modType=STOCK&code=600519.SH&indId=100000000034044|121:2026-06-19",
+                  "typeName": "股票数据浏览器"
+                }
+              ],
+              "dataTypeEnum": "DATA_BROWSER",
+              "dateRuleSet": [],
+              "freqConvert": false,
+              "deleteInfo": [],
+              "macroCodeMap": {},
+              "entityTagDTO": {
+                "entityId": "1000002162",
+                "entityType": "SEC",
+                "entityTypeCode": "058001001",
+                "entityTypeName": "A股",
+                "classCode": "002001",
+                "className": "沪深京股票",
+                "publishCode": "",
+                "fullName": "贵州茅台",
+                "shortName": "",
+                "matchWord": "贵州茅台",
+                "secuCode": "600519",
+                "market": "1",
+                "marketChar": ".SH",
+                "correct": false,
+                "hasKLine": false,
+                "valuation": false,
+                "relatedEntity": false
+              },
+              "entityTagDTOList": [
+                {
+                  "entityId": "1000002162",
+                  "entityType": "SEC",
+                  "entityTypeCode": "058001001",
+                  "entityTypeName": "A股",
+                  "classCode": "002001",
+                  "className": "沪深京股票",
+                  "publishCode": "",
+                  "fullName": "贵州茅台",
+                  "shortName": "",
+                  "matchWord": "贵州茅台",
+                  "secuCode": "600519",
+                  "market": "1",
+                  "marketChar": ".SH",
+                  "correct": false,
+                  "hasKLine": false,
+                  "valuation": false,
+                  "relatedEntity": false
+                }
+              ],
+              "indexTable": false,
+              "edbThirdData": false,
+              "dataUpdate": {
+                "2026-06-18": false
+              },
+              "supportsTimeSeries": false,
+              "estimatedTokens": 0,
+              "summaryTips": {
+                "periodicalReport": null
+              },
+              "nestEntityListMap": {},
+              "excelTimeTruncate": false,
+              "frontendEntityName": "",
+              "frontendEntityCode": "",
+              "frontendTitle": "",
+              "frontendDesc": "",
+              "indicatorCount": 0,
+              "fieldParameterStr": "",
+              "tdayEnum": "TDAY"
+            }
+          ],
+          "condition": {
+            "search_data_task_0": [
+              "贵州茅台",
+              "净资产收益率ROE(加权)市盈率PE(TTM)",
+              "2026-06-19至2026-06-19"
+            ]
+          },
+          "entityTagDTOList": [
+            {
+              "entityId": "1000002162",
+              "entityType": "SEC",
+              "entityTypeCode": "058001001",
+              "entityTypeName": "A股",
+              "classCode": "002001",
+              "className": "沪深京股票",
+              "publishCode": "",
+              "fullName": "贵州茅台",
+              "shortName": "",
+              "matchWord": "贵州茅台",
+              "secuCode": "600519",
+              "market": "1",
+              "marketChar": ".SH",
+              "correct": false,
+              "hasKLine": false,
+              "valuation": false,
+              "relatedEntity": false
+            }
+          ]
+        },
+        "entityName": null,
+        "message": null,
+        "tableTruncated": false
+      },
+      "stack": null
+    },
+    "requestId": "f6420035794d4730bc924f60195e2ec9"
+  }
+}

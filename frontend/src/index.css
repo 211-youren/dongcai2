@@ -1,0 +1,249 @@
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Outfit:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap');
+
+:root {
+  /* HSL Color System - Cyberpunk Deep Space (Pro MAX) */
+  --bg-deep: #0B0E14;       
+  --bg-card: #151924; 
+  --border-color: #2a2f40; 
+  --border-color-hover: #3b4259;
+  
+  --primary: #0bd68e;      
+  --primary-glow: hsla(160, 85%, 45%, 0.3);
+  --secondary: #8b5cf6;    
+  
+  --stock-up: #f8485e;     
+  --stock-up-glow: hsla(354, 90%, 55%, 0.25);
+  --stock-down: #0bd68e;   
+  --stock-down-glow: hsla(160, 85%, 45%, 0.25);
+  
+  --text-primary: #e2e8f0;
+  --text-secondary: #94a3b8;
+  --text-muted: #64748b;
+  
+  --sans: 'Inter', system-ui, -apple-system, sans-serif;
+  --display: 'Outfit', var(--sans);
+  --mono: 'JetBrains Mono', monospace;
+  
+  color-scheme: dark;
+}
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+  scrollbar-width: thin;
+  scrollbar-color: var(--border-color) var(--bg-deep);
+}
+
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: var(--bg-deep);
+}
+::-webkit-scrollbar-thumb {
+  background: var(--border-color);
+  border-radius: 3px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: var(--text-muted);
+}
+
+body {
+  font-family: var(--sans);
+  background-color: var(--bg-deep);
+  color: var(--text-primary);
+  overflow-x: hidden;
+  min-height: 100vh;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+#root {
+  min-height: 100vh;
+  display: flex;
+}
+
+/* Glassmorphism Premium Card Styles */
+.glass-card {
+  background: var(--bg-card);
+  border: 1px solid var(--border-color);
+  border-radius: 16px; /* modern rounded corners */
+  padding: 24px;
+  box-shadow: 0 4px 20px 0 rgba(0, 0, 0, 0.5); /* Deep shadow */
+  transition: all 0.3s cubic-bezier(0.25, 0.8, 0.25, 1);
+  position: relative;
+  overflow: hidden;
+}
+
+.glass-card:hover {
+  border-color: var(--border-color-hover);
+  box-shadow: 0 8px 30px 0 rgba(0, 0, 0, 0.7);
+  transform: translateY(-2px);
+}
+
+.glass-card:hover::before {
+  left: 150%;
+}
+
+/* Header Text Styles */
+.display-title {
+  font-family: var(--display);
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  background: linear-gradient(135deg, #ffffff 0%, var(--primary) 100%);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+
+.heading-sub {
+  font-family: var(--display);
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--primary);
+}
+
+/* Animations */
+@keyframes pulse-emerald {
+  0%, 100% {
+    transform: scale(1);
+    box-shadow: 0 0 0 0 hsla(160, 85%, 45%, 0.4);
+    opacity: 0.8;
+  }
+  50% {
+    transform: scale(1.15);
+    box-shadow: 0 0 12px 4px hsla(160, 85%, 45%, 0.2);
+    opacity: 1;
+  }
+}
+
+.beacon-green {
+  width: 8px;
+  height: 8px;
+  background-color: var(--primary);
+  border-radius: 50%;
+  display: inline-block;
+  animation: pulse-emerald 2s infinite ease-in-out;
+}
+
+@keyframes pulse-red {
+  0%, 100% {
+    transform: scale(1);
+    box-shadow: 0 0 0 0 hsla(354, 90%, 55%, 0.4);
+    opacity: 0.8;
+  }
+  50% {
+    transform: scale(1.15);
+    box-shadow: 0 0 12px 4px hsla(354, 90%, 55%, 0.2);
+    opacity: 1;
+  }
+}
+
+.beacon-red {
+  width: 8px;
+  height: 8px;
+  background-color: var(--stock-up);
+  border-radius: 50%;
+  display: inline-block;
+  animation: pulse-red 1.5s infinite ease-in-out;
+}
+
+/* Custom interactive input fields */
+.glow-input {
+  background: rgba(11, 18, 16, 0.4);
+  border: 1px solid var(--border-color);
+  color: var(--text-primary);
+  padding: 10px 16px;
+  border-radius: 8px;
+  outline: none;
+  font-family: var(--sans);
+  transition: all 0.3s ease;
+}
+
+.glow-input:focus {
+  border-color: var(--primary);
+  box-shadow: 0 0 10px var(--primary-glow);
+  background: rgba(11, 18, 16, 0.6);
+}
+
+.glow-btn {
+  background: linear-gradient(135deg, hsla(160, 85%, 45%, 0.1) 0%, hsla(172, 45%, 35%, 0.2) 100%);
+  border: 1px solid var(--border-color);
+  color: var(--primary);
+  padding: 10px 20px;
+  border-radius: 8px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.3s ease;
+  font-family: var(--display);
+}
+
+.glow-btn:hover {
+  background: var(--primary);
+  color: var(--bg-deep);
+  border-color: var(--primary);
+  box-shadow: 0 0 15px var(--primary-glow);
+}
+
+/* Dashboard Grid Layouts */
+.dash-grid {
+  display: grid;
+  gap: 20px;
+}
+
+/* Tech indicators */
+.font-mono {
+  font-family: var(--mono);
+}
+
+/* Animations for switches */
+.toggle-switch {
+  position: relative;
+  display: inline-block;
+  width: 48px;
+  height: 24px;
+}
+
+.toggle-switch input {
+  opacity: 0;
+  width: 0;
+  height: 0;
+}
+
+.toggle-slider {
+  position: absolute;
+  cursor: pointer;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background-color: hsla(170, 25%, 15%, 0.8);
+  border: 1px solid var(--border-color);
+  transition: .4s;
+  border-radius: 24px;
+}
+
+.toggle-slider:before {
+  position: absolute;
+  content: "";
+  height: 16px;
+  width: 16px;
+  left: 3px;
+  bottom: 3px;
+  background-color: var(--text-secondary);
+  transition: .4s;
+  border-radius: 50%;
+}
+
+input:checked + .toggle-slider {
+  background-color: rgba(11, 214, 142, 0.15);
+  border-color: var(--primary);
+}
+
+input:checked + .toggle-slider:before {
+  transform: translateX(24px);
+  background-color: var(--primary);
+  box-shadow: 0 0 8px var(--primary-glow);
+}
