@@ -85,6 +85,10 @@ class StockKline(Base):
     )
     is_suspended = Column(Boolean, default=False, comment="是否停牌")
     
+    # AI 研判数据段（离线打标因子）
+    ai_signal = Column(String(10), nullable=True, comment="AI 研判信号: BUY/SELL/HOLD")
+    ai_confidence = Column(Float, nullable=True, comment="AI 研判置信度")
+
     # 数据质量
     data_source = Column(String(50), default="eastmoney_api", comment="数据来源")
     created_at = Column(DateTime(timezone=True), default=datetime.utcnow)
@@ -117,6 +121,8 @@ class StockKline(Base):
             'amplitude': self.amplitude,
             'change_pct': self.change_pct,
             'status': self.status.value if self.status else None,
+            'ai_signal': self.ai_signal,
+            'ai_confidence': self.ai_confidence,
         }
 
 

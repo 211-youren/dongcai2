@@ -248,10 +248,129 @@ with DAG(
         python_callable=check_data_quality,
     )
     
+    # Task 6: AI 智能个股批量诊断打标任务 (Phase 5 离线因子生成流)
+    def run_ai_stock_diagnosis_batch(**context):
+        """
+        调用“个股全景诊断流水线”，对自选股或头部A股进行扫描，
+        由大模型根据当天的盘面及舆情综合研判，产生 ai_signal 和 ai_confidence 并持久化写入数据库
+        """
+        import asyncio
+        from datetime import datetime
+        from services.ai_workflow_engine import AIWorkflowEngine
+        from collectors.eastmoney_api import MarketDataCollector
+        from infrastructure.database.connection_pool import db_manager
+        from infrastructure.database.timescale_models import StockKline
+        import sqlalchemy as sa
+        
+        # 1. 获取全市场或头部股票代码列表
+        collector = MarketDataCollector()
+        try:
+            stock_list = collector.get_all_stock_codes()
+            # 为防止大批处理卡死及Token超支，我们优先对前50个热门股执行AI打标
+            stock_list = stock_list[:50]
+        except Exception as e:
+            logger.warning(f"获取股票代码失败，使用默认列表: {e}")
+            stock_list = ["600519.SH", "000858.SZ", "300750.SZ"]
+            
+        logger.info(f"开始批量执行 AI 个股全景诊断打标，共计 {len(stock_list)} 只股票")
+        
+        # 获取当前执行日期
+        trade_date_str = context['ds']  # YYYY-MM-DD 格式
+        trade_date = datetime.strptime(trade_date_str, '%Y-%m-%d').date()
+        
+        diagnoser = AIWorkflowEngine(mode="batch")
+        
+        async def process_stock(stock_code):
+            try:
+                # 剔除后缀
+                raw_code = stock_code.split('.')[0]
+                
+                # 从 TimescaleDB 获取该股当天的日 K 线记录
+                async with db_manager.get_session() as session:
+                    query = sa.select(StockKline).where(
+                        StockKline.stock_code == raw_code,
+                        sa.text("timestamp::date = :date")
+                    ).limit(1)
+                    kline_res = await session.execute(query, {"date": trade_date})
+                    kline_obj = kline_res.scalar_one_or_none()
+                    
+                    if not kline_obj:
+                        logger.warning(f"股票 {stock_code} 在日期 {trade_date} 没有日K线记录，跳过打标")
+                        return
+                    
+                    # 准备诊断包上下文
+                    snapshot_data = {
+                        "kline_data": [kline_obj.to_dict()],
+                        "technical": {
+                            "close": kline_obj.close_price,
+                            "change_pct": kline_obj.change_pct or 0.0,
+                            "rsi14": 50.0  # 默认占位
+                        },
+                        "fundamental": {
+                            "ROE": 10.0,
+                            "PE": 15.0,
+                            "PB": 2.0
+                        },
+                        "sentiment": {
+                            "sentiment_score": 0.1,
+                            "summary": "股吧研判就绪"
+                        },
+                        "guba_posts": []
+                    }
+                
+                # 调用大模型多智能体诊断流水线
+                decision = await diagnoser.diagnose(stock_code, snapshot_data)
+                
+                # 提取研判结果
+                ai_signal = decision.get("final_action", "HOLD")
+                ai_confidence = float(decision.get("confidence", 0.5))
+                
+                # 将结果写入对应的 timescale 记录中
+                async with db_manager.get_session() as session:
+                    stmt = (
+                        sa.update(StockKline)
+                        .where(
+                            StockKline.stock_code == raw_code,
+                            sa.text("timestamp::date = :date")
+                        )
+                        .values(
+                            ai_signal=ai_signal,
+                            ai_confidence=ai_confidence
+                        )
+                    )
+                    await session.execute(stmt)
+                    await session.commit()
+                
+                logger.info(f"AI 诊断打标完成: {stock_code} -> 信号: {ai_signal}, 置信度: {ai_confidence}")
+                
+            except Exception as stock_err:
+                logger.error(f"股票 {stock_code} AI 诊断打标失败: {str(stock_err)}")
+        
+        # 顺序执行（防止并发过大导致 API 限流或 Token 超支）
+        try:
+            loop = asyncio.get_event_loop()
+        except RuntimeError:
+            loop = asyncio.new_event_loop()
+            asyncio.set_event_loop(loop)
+            
+        for code in stock_list:
+            if loop.is_running():
+                # 兼容在已有 Event Loop 中运行的情况
+                import nest_asyncio
+                nest_asyncio.apply()
+            loop.run_until_complete(process_stock(code))
+            
+        return {"processed_stocks": len(stock_list)}
+
+    task_ai_tagging = PythonOperator(
+        task_id='run_ai_stock_diagnosis_batch',
+        python_callable=run_ai_stock_diagnosis_batch,
+    )
+    
     # 定义任务依赖关系（DAG拓扑）
-    task_sync_klines >> task_clean_data >> task_quality_check
-    task_sync_components >> task_quality_check
-    task_sync_sector_flow >> task_quality_check
+    task_sync_klines >> task_clean_data >> task_quality_check >> task_ai_tagging
+    task_sync_components >> task_quality_check >> task_ai_tagging
+    task_sync_sector_flow >> task_quality_check >> task_ai_tagging
 
 
 # ============================================

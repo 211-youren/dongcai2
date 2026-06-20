@@ -4,6 +4,7 @@ import SystemOverview from "./pages/SystemOverview";
 import StockDiagnosis from "./pages/StockDiagnosis";
 import BacktestSandbox from "./pages/BacktestSandbox";
 import PaperTrading from "./pages/PaperTrading";
+import PricingDashboard from "./pages/PricingDashboard";
 
 function App() {
   const [currentPage, setCurrentPage] = useState("Overview");
@@ -19,6 +20,8 @@ function App() {
         return <BacktestSandbox />;
       case "PaperTrading":
         return <PaperTrading />;
+      case "Pricing":
+        return <PricingDashboard />;
       default:
         return <SystemOverview />;
     }

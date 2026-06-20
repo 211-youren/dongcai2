@@ -116,5 +116,22 @@ export const api = {
         price: parseFloat(price)
       })
     });
+  },
+
+  // 12. 模拟盘 - 获取每日复盘日志
+  async fetchPaperReview(date = null) {
+    const url = date ? `/api/v1/paper_trading/review?date=${date}` : "/api/v1/paper_trading/review";
+    return safeFetch(url, { method: "GET" });
+  },
+
+  // 13. 模拟盘 - 触发早盘风险筛查
+  async triggerPreMarketScreening() {
+    return safeFetch("/api/v1/paper_trading/pre-market-trigger", { method: "POST" });
+  },
+
+  // 14. 模拟盘 - 触发盘后复盘日志生成
+  async triggerPostMarketReview() {
+    return safeFetch("/api/v1/paper_trading/post-market-trigger", { method: "POST" });
   }
 };
+

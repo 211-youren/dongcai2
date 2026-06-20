@@ -164,7 +164,82 @@ class VectorBacktester:
         
         if 'timestamp' not in df.columns and 'date' in df.columns:
             df['timestamp'] = df['date']
+            
+        # Preload AI signals from database if not present in input df (Phase 5 offline tagging integration)
+        if 'ai_signal' not in df.columns:
+            try:
+                from infrastructure.database.connection_pool import db_manager
+                import sqlalchemy as sa
+                import asyncio
+                
+                # Resolve stock_code from strategy_name or check df columns
+                stock_code = None
+                if 'stock_code' in df.columns:
+                    stock_code = df['stock_code'].iloc[0]
+                elif '_' in strategy_name:
+                    stock_code = strategy_name.split('_')[-1]
+                
+                if stock_code:
+                    raw_code = stock_code.split('.')[0]
+                    
+                    async def fetch_ai_signals():
+                        async with db_manager.get_session() as session:
+                            query = sa.text("""
+                                SELECT timestamp, ai_signal, ai_confidence 
+                                FROM stock_klines 
+                                WHERE stock_code = :stock_code
+                            """)
+                            res = await session.execute(query, {"stock_code": raw_code})
+                            return res.fetchall()
+                    
+                    try:
+                        loop = asyncio.get_event_loop()
+                    except RuntimeError:
+                        loop = asyncio.new_event_loop()
+                        asyncio.set_event_loop(loop)
+                    
+                    if loop.is_running():
+                        import nest_asyncio
+                        nest_asyncio.apply()
+                    rows = loop.run_until_complete(fetch_ai_signals())
+                    
+                    if rows:
+                        ai_df = pd.DataFrame(rows, columns=['timestamp', 'ai_signal', 'ai_confidence'])
+                        ai_df['date_key'] = pd.to_datetime(ai_df['timestamp']).dt.date
+                        df['date_key'] = pd.to_datetime(df['timestamp']).dt.date
+                        
+                        # Merge AI signal columns on date
+                        merged = pd.merge(df, ai_df[['date_key', 'ai_signal', 'ai_confidence']], on='date_key', how='left')
+                        # Update df values
+                        df['ai_signal'] = merged['ai_signal'].fillna('HOLD')
+                        df['ai_confidence'] = merged['ai_confidence'].fillna(0.0)
+                        df.drop(columns=['date_key'], errors='ignore', inplace=True)
+                        logger.info(f"Loaded {len(ai_df)} AI signals from DB for stock {raw_code}")
+                    else:
+                        df['ai_signal'] = 'HOLD'
+                        df['ai_confidence'] = 0.0
+                else:
+                    df['ai_signal'] = 'HOLD'
+                    df['ai_confidence'] = 0.0
+            except Exception as db_err:
+                logger.warning(f"Could not load AI signal from database: {db_err}")
+                df['ai_signal'] = 'HOLD'
+                df['ai_confidence'] = 0.0
         
+        # Apply the hybrid filtering on the signal column to ensure the AI signals take effect
+        if 'ai_signal' in df.columns:
+            ai_signal_arr = df['ai_signal'].values
+            strategy_signal_arr = df[signal_col].values
+            
+            db_has_buys = (ai_signal_arr == 'BUY').any()
+            if db_has_buys:
+                # If there are any BUY signals from AI in the database, keep strategy BUYs only if confirmed by AI
+                strategy_signal_arr = np.where((strategy_signal_arr == 1) & (ai_signal_arr != 'BUY'), 0, strategy_signal_arr)
+            
+            # If AI recommends SELL, force a SELL signal (-1)
+            strategy_signal_arr = np.where(ai_signal_arr == 'SELL', -1, strategy_signal_arr)
+            df[signal_col] = strategy_signal_arr
+            
         # Step 1: Calculate market returns
         df['market_return'] = df[price_col].pct_change()
         
@@ -204,15 +279,21 @@ class VectorBacktester:
         metrics = self._calculate_metrics(df, trades)
         
         # Create result object
+        curve_cols = ['timestamp', price_col, 'market_return', 
+                      'strategy_return', 'net_return',
+                      'position', 'equity_curve', 'drawdown',
+                      signal_col]
+        if 'ai_signal' in df.columns:
+            curve_cols.append('ai_signal')
+        if 'ai_confidence' in df.columns:
+            curve_cols.append('ai_confidence')
+
         result = BacktestResult(
             strategy_name=strategy_name,
             start_date=df['timestamp'].min(),
             end_date=df['timestamp'].max(),
             initial_capital=self.initial_capital,
-            equity_curve=df[['timestamp', price_col, 'market_return', 
-                             'strategy_return', 'net_return',
-                             'position', 'equity_curve', 'drawdown',
-                             signal_col]].copy(),
+            equity_curve=df[curve_cols].copy(),
             metrics=metrics,
             trades=trades
         )
@@ -267,7 +348,7 @@ class VectorBacktester:
         max_drawdown = df['drawdown'].min()
         
         # Calmar Ratio (annualized return / max drawdown)
-        calmar_ratio = abs(annualized_return / max_drawdown) if (max_drawdown != 0 and total_active_days > 0) else 0.0
+        calmar_ratio = annualized_return / abs(max_drawdown) if (max_drawdown != 0 and total_active_days > 0) else 0.0
         
         # Buy & Hold return (benchmark)
         buy_hold_return = df['close'].iloc[-1] / df['close'].iloc[0] - 1

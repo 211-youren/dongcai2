@@ -37,7 +37,7 @@ export default function SystemOverview() {
 
   const steps = [
     { num: 1, name: "个股多模态全景诊断", desc: "高清时序K线 + 杜邦三因子雷达 + DeepSeek可信度引擎 + 买卖点印记", role: "极速诊断" },
-    { num: 2, name: "极速策略回测沙盒", desc: "自定义夏普/最大回撤/胜率参数 → 毫秒级向量化回测 → 收益资产对比", role: "策略打分" },
+    { num: 2, name: "极速策略回测沙盒", desc: "自定义核心回测参数 → 毫秒级向量化回测 → 收益资产对比", role: "策略打分" },
     { num: 3, name: "机构级高频模拟盘", desc: "纯视觉量化执行面板 → 实时盈亏计算 → 毫秒级撮合记录", role: "实盘推演" }
   ];
 

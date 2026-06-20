@@ -81,8 +81,22 @@ class Settings(BaseSettings):
     mx_daily_limit_screen: int = 50
     mx_daily_limit_news: int = 50
 
+    # 大模型路由配置 (Phase 5 Model Routing)
+    # 个股全景诊断 (在线/高要求)
+    online_llm_api_key: str = Field(default="", description="在线诊断LLM API Key")
+    online_llm_base_url: str = Field(default="https://api.deepseek.com/v1", description="在线诊断LLM Base URL")
+    online_llm_model: str = Field(default="deepseek-chat", description="在线诊断LLM模型")
+    online_llm_max_concurrency: int = Field(default=3, description="在线诊断最大并发锁数")
+
+    # Airflow离线批量打标 (离线/批量/特价)
+    batch_llm_api_key: str = Field(default="", description="批量打标LLM API Key")
+    batch_llm_base_url: str = Field(default="https://api.deepseek.com/v1", description="批量打标LLM Base URL")
+    batch_llm_model: str = Field(default="deepseek-chat", description="批量打标LLM模型")
+    batch_llm_max_concurrency: int = Field(default=5, description="批量打标最大并发锁数")
+
     # 日志配置
     log_level: str = "DEBUG"
+
     log_file_path: str = "./logs/app.log"
     log_rotation: str = "500 MB"
     log_retention: str = "10 days"

@@ -174,7 +174,7 @@ async def check_redis_connection():
 def check_data_schemas():
     """验证数据Schema定义"""
     print("\n" + "="*60)
-    print("6️⃣  验证数据模型定义 (Pydantic Schema)")
+    print("6. 验证数据模型定义 (Pydantic Schema)")
     print("="*60)
     
     try:
@@ -212,7 +212,7 @@ def check_data_schemas():
 def check_api_endpoints():
     """检查FastAPI路由定义"""
     print("\n" + "="*60)
-    print("7️⃣  检查API接口定义")
+    print("7. 检查API接口定义")
     print("="*60)
     
     try:

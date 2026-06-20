@@ -1809,6 +1809,204 @@ async def miaoxiang_stock_overview(
 
 
 @app.get(
+    "/api/v1/miaoxiang/stock-diagnose-stream/{stock_code}",
+    tags=["MiaoXiang Skills"],
+    summary="流式个股全景多智能体联合诊断",
+)
+async def api_stock_diagnose_stream(
+    stock_code: str,
+    force_refresh: bool = Query(False, description="是否绕过缓存强制刷新")
+):
+    """
+    个股多模态全景流式会审诊断，整合时序K线、基本面估值财务及股吧舆情
+    """
+    try:
+        from datetime import timedelta
+        stock_code = resolve_stock_code(stock_code)
+        
+        # 1. 尝试读取共享缓存层 (防穿透护栏)
+        cache_key = f"stock_diagnose_pack:{stock_code}"
+        from infrastructure.cache.redis_client import cache_manager
+        data_pack = None
+        
+        if not force_refresh:
+            try:
+                data_pack = await cache_manager.get(cache_key)
+                if data_pack:
+                    logger.info(f"Diagnose cache hit for {stock_code}. Using shared context.")
+            except Exception as e:
+                logger.error(f"Redis cache query error: {e}")
+
+        # 2. 如果未命中缓存，触发并发收集器，汇聚全景数据包 (Context Pack)
+        if not data_pack:
+            from collectors.miaoxiang_client import MiaoXiangClient
+            from collectors.eastmoney_api import MarketDataCollector
+            from services.stock_analysis.technical_indicators import VectorizedTechnicalAnalyzer
+            from services.sentiment_storage import SentimentStorage
+            from pathlib import Path
+            import pandas as pd
+            import numpy as np
+
+            response_data = {
+                "stock_code": stock_code,
+                "timestamp": datetime.now().isoformat(),
+                "fundamental": {},
+                "technical": {},
+                "sentiment": {},
+                "guba_posts": []
+            }
+
+            # 2.1 抓取妙想基本面
+            client = MiaoXiangClient()
+            if client.is_available:
+                try:
+                    overview = client.get_stock_overview(stock_code)
+                    fundamental_raw = overview.get("miaoxiang", {})
+                    response_data["fundamental"] = fundamental_raw
+
+                    def extract_fundamental_value(fundamental_data, keywords):
+                        for category in ["basic", "valuation", "financial", "capital_flow"]:
+                            cat_data = fundamental_data.get(category, {})
+                            if not cat_data.get("available"):
+                                continue
+                            tables = cat_data.get("data") or []
+                            for table in tables:
+                                columns = table.get("columns") or []
+                                records = table.get("data") or []
+                                if not columns or not records:
+                                    continue
+                                first_row = records[0]
+                                for col_name in columns:
+                                    if any(kw in col_name.upper() for kw in keywords):
+                                        val = first_row.get(col_name)
+                                        if val is None:
+                                            for r_key, r_val in first_row.items():
+                                                if r_key.upper() == col_name.upper():
+                                                    val = r_val
+                                                    break
+                                        if val is not None:
+                                            val_str = str(val).strip()
+                                            if val_str.endswith("%"):
+                                                val_str = val_str[:-1].strip()
+                                            return val_str
+                        return None
+
+                    roe = extract_fundamental_value(fundamental_raw, ["ROE", "净资产收益率", "加权净资产收益率"])
+                    pe = extract_fundamental_value(fundamental_raw, ["PE", "市盈率"])
+                    pb = extract_fundamental_value(fundamental_raw, ["PB", "市净率"])
+                    margin = extract_fundamental_value(fundamental_raw, ["净利率", "净利润/营业总收入", "营业净利率", "毛利率"])
+                    turnover = extract_fundamental_value(fundamental_raw, ["资产周转", "总资产周转率", "周转率"])
+                    multiplier = extract_fundamental_value(fundamental_raw, ["权益乘数"])
+
+                    response_data["fundamental"].update({
+                        "ROE": roe,
+                        "PE": pe,
+                        "PB": pb,
+                        "NetProfitMargin": margin,
+                        "AssetTurnover": turnover,
+                        "EquityMultiplier": multiplier
+                    })
+                except Exception as e:
+                    logger.error(f"Error fetching fundamentals: {e}")
+            client.close()
+
+            # 2.2 抓取K线及量化技术面
+            try:
+                collector = MarketDataCollector()
+                code_with_market = stock_code
+                if '.' not in code_with_market:
+                    code_with_market = f"{code_with_market}.{'SH' if code_with_market.startswith(('6','9')) else 'SZ'}"
+                klines = collector.get_daily_kline(
+                    stock_code=code_with_market,
+                    start_date=(datetime.now() - timedelta(days=120)).strftime('%Y%m%d'),
+                    end_date=datetime.now().strftime('%Y%m%d'),
+                    adjust_type="qfq"
+                )
+                response_data["kline_data"] = klines
+                if klines and len(klines) >= 30:
+                    analyzer = VectorizedTechnicalAnalyzer(use_talib=False)
+                    report = await analyzer.full_analysis(stock_code, klines)
+                    latest_rsi = None
+                    if isinstance(report.rsi_result.values, list):
+                        for v in reversed(report.rsi_result.values):
+                            if v is not None and not (isinstance(v, float) and np.isnan(v)):
+                                latest_rsi = round(float(v), 2)
+                                break
+                    
+                    ma5 = report.ma5.values[-1] if hasattr(report.ma5, 'values') else None
+                    ma10 = report.ma10.values[-1] if hasattr(report.ma10, 'values') else None
+                    ma20 = report.ma20.values[-1] if hasattr(report.ma20, 'values') else None
+                    ma60 = report.ma60.values[-1] if hasattr(report.ma60, 'values') else None
+                    
+                    response_data["technical"] = {
+                        "data_source": "eastmoney_api",
+                        "data_points": len(klines),
+                        "overall_signal": report.overall_signal,
+                        "signal_strength": report.signal_strength,
+                        "ma_values": {
+                            "MA5": ma5,
+                            "MA10": ma10,
+                            "MA20": ma20,
+                            "MA60": ma60
+                        },
+                        "indicators": {
+                            "rsi14": latest_rsi,
+                            "macd_dif": report.macd_dif.values[-1] if hasattr(report.macd_dif, 'values') else None,
+                            "overall_signal": report.overall_signal
+                        }
+                    }
+            except Exception as e:
+                logger.error(f"Error fetching technicals: {e}")
+
+            # 2.3 抓取股吧舆情发帖，用于智能舆情检测与黑天鹅拦截
+            try:
+                from collectors.guba_collector import GubaCollector
+                guba = GubaCollector()
+                posts = guba.get_guba_list(stock_code=stock_code, max_pages=1)
+                response_data["guba_posts"] = [{"title": p.title, "author": p.author} for p in posts] if posts else []
+            except Exception as e:
+                logger.error(f"Error gathering Guba posts: {e}")
+
+            # 2.4 抓取历史情绪均值
+            db_path = Path("data/sentiment_data.db")
+            if db_path.exists():
+                try:
+                    storage = SentimentStorage(db_path=str(db_path))
+                    latest = storage.get_latest_record(stock_code)
+                    storage.close()
+                    if latest:
+                        response_data["sentiment"] = {
+                            "avg_sentiment_score": latest.avg_sentiment_score,
+                            "avg_score": latest.avg_sentiment_score,
+                            "bullish_ratio": latest.bullish_ratio,
+                            "bearish_ratio": latest.bearish_ratio,
+                            "total_posts": latest.total_posts,
+                        }
+                except Exception as e:
+                    logger.error(f"Error loading sentiment database: {e}")
+
+            data_pack = response_data
+
+        # 3. 驱动多智能体流式会审
+        from services.ai_workflow_engine import AIWorkflowEngine
+        from fastapi.responses import StreamingResponse
+        engine = AIWorkflowEngine()
+        
+        async def event_generator():
+            async for chunk in engine.diagnose_stream(stock_code, data_pack):
+                # Prepend 'data: ' to each chunk and format as SSE event
+                yield f"data: {chunk.strip()}\n\n"
+        
+        return StreamingResponse(
+            event_generator(),
+            media_type="text/event-stream"
+        )
+    except Exception as e:
+        logger.error(f"Stock diagnose stream failed: {e}", exc_info=True)
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+@app.get(
     "/api/v1/miaoxiang/usage",
     response_model=APIResponse,
     tags=["MiaoXiang Skills"],
@@ -1835,7 +2033,10 @@ async def miaoxiang_usage_stats():
 # ============================================
 # 模拟盘交易模块 (Paper Trading Sandbox)
 # ============================================
-from services.paper_trading_service import get_account, get_positions, get_orders, place_order
+from services.paper_trading_service import (
+    get_account, get_positions, get_orders, place_order,
+    get_daily_review, run_pre_market_screening, run_post_market_review
+)
 
 class OrderRequest(BaseModel):
     account_id: str = "demo_acc_888"
@@ -1848,7 +2049,7 @@ class OrderRequest(BaseModel):
 async def api_get_paper_account(account_id: str = "demo_acc_888"):
     acc = get_account(account_id)
     if not acc:
-        raise HTTPException(status_code=404, detail="Account not found")
+        raise HTTPException(status_code=404, detail="未找到交易账户")
         
     positions = get_positions(account_id)
     
@@ -1880,7 +2081,35 @@ async def api_place_paper_order(req: OrderRequest):
     if result["status"] == "error":
         raise HTTPException(status_code=400, detail=result["message"])
     result["resolved_code"] = req.stock_code
-    return APIResponse(status="success", data=result, message="Order executed successfully")
+    return APIResponse(status="success", data=result, message="订单执行成功")
+
+
+@app.get("/api/v1/paper_trading/review")
+async def api_get_paper_review(account_id: str = "demo_acc_888", date: Optional[str] = None):
+    try:
+        review = get_daily_review(account_id, date)
+        return APIResponse(status="success", data=review)
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
+@app.post("/api/v1/paper_trading/pre-market-trigger")
+async def api_trigger_pre_market_screening(account_id: str = "demo_acc_888"):
+    try:
+        res = await run_pre_market_screening(account_id)
+        return APIResponse(status="success", data=res)
+    except Exception as e:
+        logger.error(f"Pre-market screening failed: {e}", exc_info=True)
+        raise HTTPException(status_code=500, detail=str(e))
+
+@app.post("/api/v1/paper_trading/post-market-trigger")
+async def api_trigger_post_market_review(account_id: str = "demo_acc_888"):
+    try:
+        res = await run_post_market_review(account_id)
+        return APIResponse(status="success", data=res)
+    except Exception as e:
+        logger.error(f"Post-market review failed: {e}", exc_info=True)
+        raise HTTPException(status_code=500, detail=str(e))
+
 
 
 # ============================================

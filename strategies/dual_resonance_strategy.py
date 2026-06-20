@@ -210,9 +210,16 @@ class DualResonanceStrategy(BaseStrategy):
             rsrs_confirmation = rsrs > np.tanh(self.rsrs_threshold / 2.0)
         else:
             rsrs_confirmation = True
+            
+        # AI Offline signal hybrid filtering (BUY must align with ai_signal == 'BUY')
+        ai_buy_mask = pd.Series(True, index=df.index)
+        if 'ai_signal' in df.columns:
+            db_has_buys = (df['ai_signal'] == 'BUY').any()
+            if db_has_buys:
+                ai_buy_mask = (df['ai_signal'] == 'BUY')
         
-        # Strong buy: Both sentiment and RSRS confirm (if RSRS is active)
-        strong_buy = basic_buy & rsrs_confirmation
+        # Strong buy: Both sentiment and RSRS confirm (if RSRS is active) + AI confirmation
+        strong_buy = basic_buy & rsrs_confirmation & ai_buy_mask
         
         # Sell signal: Stop loss on severe negative sentiment
         stop_loss = sentiment < self.sentiment_stop_loss
@@ -220,8 +227,13 @@ class DualResonanceStrategy(BaseStrategy):
         # Additional sell: Strong negative momentum with negative sentiment
         momentum_sell = (momentum < -0.3) & (sentiment < -0.2)
         
+        # AI Offline signal hybrid selling (SELL if ai_signal == 'SELL')
+        ai_sell_mask = pd.Series(False, index=df.index)
+        if 'ai_signal' in df.columns:
+            ai_sell_mask = (df['ai_signal'] == 'SELL')
+        
         # Combine sell conditions
-        sell_signal = stop_loss | momentum_sell
+        sell_signal = stop_loss | momentum_sell | ai_sell_mask
         
         # Apply row-by-row position logic with stop loss
         df = self._apply_position_with_stop_loss(df, strong_buy, sell_signal)
@@ -336,4 +348,17 @@ class SimpleSentimentStrategy(BaseStrategy):
         # Apply standard signal logic
         df = self._apply_signal_logic(df, 'sentiment_signal_ma')
         
+        # AI Offline signal hybrid filtering for SimpleSentiment
+        if 'ai_signal' in df.columns:
+            db_has_buys = (df['ai_signal'] == 'BUY').any()
+            if db_has_buys:
+                buy_mask = (df['signal'] == 1) & (df['ai_signal'] == 'BUY')
+            else:
+                buy_mask = (df['signal'] == 1)
+                
+            sell_mask = (df['signal'] == -1) | (df['ai_signal'] == 'SELL')
+            
+            # Recalculate signals and positions using hybrid masks
+            df = self._apply_position_with_stop_loss(df, buy_mask, sell_mask)
+            
         return df
